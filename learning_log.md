@@ -1,32 +1,56 @@
-# Learning Log: Surgical Robotics Telemetry Project
+# Learning Log: Surgical Robot Telemetry Project
 
-## Entry 1: First look at the attempts (Nov 30, 2026)
+## Entry 1: Getting and cleaning the data
+
+### What I did
+- Downloaded the metadata and data files for one dataset folder (150 needle-lift attempts): 311 files, about 178 MB. I skipped the videos.
+- Combined the 150 files into one table of 39,463 frames and unpacked the list-valued columns (joint positions, actions) into one number per column.
+- Built one row per attempt: duration, left and right travel, roughness, idle share, gripper share.
 
 ### What I found
+- Attempts split into two groups. 96 of 150 have left-arm travel of 2,000 or less, and most of those sit in a narrow 1,000 to 1,500 band. The other 54 spread from 2,000 up to about 9,000.
+- Some attempts needed review. Episodes 31 and 120 are about 3.5 times rougher than the median (1.57 and 1.53 against 0.44), and episode 119 is about 2.6 times rougher. Episode 146 lasts only 1.4 seconds with the gripper closed the whole time, which does not look like a normal needle lift. I flagged these and kept them in the data.
 
-The numbers already show a pattern, even without the charts:
+### What I learned
+- The dataset uses the LeRobot layout: Parquet tables for the frames and a metadata folder that describes them.
+- Travel is the sum of absolute changes in the joint values. Roughness is the "change of the change" (second difference) divided by travel.
+- Flagging odd attempts is safer than deleting them when I cannot check them against video.
 
-Attempts split into two groups. 96 of 150 attempts have left-arm travel of 2,000 or less, and 75 of those sit in a narrow 1,000–1,500 band. The other 54 are spread out from 2,000 up to 10,000. Most attempts look alike, and about a third are longer and more varied.
-Some attempts should be flagged for review. Episodes 31 and 120 are about 3.5 times rougher than the median (1.57 and 1.53 against 0.44), and episode 119 is about 2.6 times rougher. Episode 146 lasts only 1.4 seconds with the gripper on the entire time, which doesn't look like a normal needle lift. We'll list them as exceptions and not hide them.
+### Mistakes and fixes
+- I pasted several commands at once and none ran. I now run one at a time.
+- I saved a file inside a second `scripts` folder by accident. I moved it up one level and removed the empty folder.
 
-All 96 standard attempts used exactly one grasp. The gripper closed once and the needle was lifted.
-52 of the 54 extended attempts used two or more grasps (40 with two, 9 with three, 3 with four). Only 2 extended attempts used a single grasp.
-The extra grasps cost time. The median extended attempt took 10.2 seconds against 6.7 seconds for a standard one, about 50% longer.
-Smoothness and idle time were about the same (roughness 0.45 vs 0.42, idle share 13% vs 14%). So the long attempts aren't clumsier or hesitant. They repeat the grasp.
+### Questions I still have
+- What are the units of the joint values?
+- Is the order of attempts chronological?
 
-Some honest caveats for the report:
+## Entry 2: Grasps and long attempts
 
-"Re-grasp" is an interpretation. The data shows the gripper closing more than once. The video would confirm what happened, and we skipped the video, so we'll word this as "consistent with re-grasping."
-The grouping used travel, and extra grasps naturally add travel, so this explains the groups more than it independently proves them. With no outcome labels, we can't say whether the re-grasps were failures or planned.
+### What I did
+- Counted a grasp each time the gripper signal went from open to closed.
+- Split attempts into standard and extended at 2,000 units of left-arm travel, a cutoff I read off the travel histogram.
+- Used SQL to compare the groups, rank the longest attempts with a window function, and list attempts to review.
+- Built a four-chart Tableau dashboard and a written report.
 
-What the SQL shows
+### What I found
+- All 96 standard attempts used exactly one grasp. 52 of the 54 extended attempts used two or more (40 with two, 9 with three, 3 with four).
+- Median duration was 10.2 s for extended and 6.7 s for standard. Average duration was 11.8 s against 7.0 s.
+- Average roughness (0.52 vs 0.46) and average idle share (14.8% vs 14.0%) were close, so the long attempts were not clumsier or more hesitant. They repeated the grasp.
+- Extended attempts are 36% of attempts but 48.6% of all recorded time.
+- Average time rises with grasp count: 7.0 s for 1 grasp, 11.4 s for 2, 12.0 s for 3, and 19.3 s for 4. Only 3 attempts used 4 grasps, so that last number is a hint, not a rule.
+- All 14 attempts under 5 s used one grasp. The 10 attempts of 15 s or more averaged 2.4 grasps.
 
-Extended attempts take about 68% longer on average (11.8 s vs 7.0 s). They also use about 3x the travel (4,296 vs 1,415). Roughness (0.52 vs 0.46) and idle share (15% vs 14%) are close, so they aren't hesitant, just longer.
-Time rises with grasp count: 1 grasp averages 7.0 s, 2 grasps 11.4 s, 3 grasps 12.0 s, and 4 grasps 19.3 s. Only 3 attempts used 4 grasps, so treat that last number as a hint.
-Extended attempts are 36% of attempts but 48.6% of all recorded time. That's a good headline for the dashboard.
-All 14 attempts under 5 s used a single grasp. The 10 attempts of 15 s or more averaged 2.4 grasps.
-Episode 87 is the longest standard attempt (16.8 s, one grasp). It's worth a mention as a long attempt that isn't a re-grasp.
-Review flags: episodes 31, 120, 119 and 141 are very rough, with the gripper closed only about 20% of the time. Episode 146 (1.43 s, gripper closed 100%) still looks anomalous. We'll flag these in the report rather than delete them, because we can't verify them without video.
+### What I learned
+- A grouping built from one measure (travel) can partly explain itself, because extra grasps add travel. I counted grasps separately from the gripper signal and stated this in the report.
+- Median and average can tell different stories, so I label which one I am using.
+- A clear "Scope and limits" section makes the findings more credible, not less.
+- "Re-grasp" is my interpretation of the gripper signal. Video would confirm it.
 
-Standard, episode 75: 6.7 s, 1 grasp, about 1,340 travel units
-Extended, episode 10: 10.0 s, 2 grasps, about 2,790 travel units
+### Mistakes and fixes
+- In Tableau, Episode Index and Timestamp were being summed, which gave 2 dots and 1 mark instead of 150 and a full line. Changing them to Dimension fixed it.
+- I used a placeholder file name in a move command, and it failed. I now check the exact file name first.
+
+### Questions I still have
+- Were the extra grasps failed first tries or planned steps? The video could show this.
+- Do the sudden jumps in travel in the example attempts correspond to the grasp and move, or to something else?
+- Would the pattern hold in other procedures or on other robots?
