@@ -4,6 +4,8 @@ Analysis of 150 recorded needle-lift attempts from a surgical robot (Virtual Inc
 
 **Interactive dashboard:** [Tableau Public](https://public.tableau.com/app/profile/david.lusinyants/viz/Surgical_Robot_Telemetry/Dashboard1)
 
+**Written report:** [Surgical_Robot_Telemetry_Report.pdf](05_Final_Report/Surgical_Robot_Telemetry_Report.pdf)
+
 ## Key findings
 
 - 96 attempts used a single grasp (the gripper closed once). 52 of the other 54 used two or more grasps.
